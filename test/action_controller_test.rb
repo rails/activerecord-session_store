@@ -119,7 +119,7 @@ class ActionControllerTest < ActionDispatch::IntegrationTest
 
           get '/get_session_value'
           assert_response :success
-          assert_equal 'foo: {"bar" => "changed", "qux" => "quux"}', response.body
+          assert_equal "foo: #{{ "bar" => "changed", "qux" => "quux" }.inspect}", response.body
         end
       end
     end
@@ -135,7 +135,7 @@ class ActionControllerTest < ActionDispatch::IntegrationTest
 
           get '/get_session_value'
           assert_response :success
-          assert_equal 'foo: {"bar" => "baz"}', response.body
+          assert_equal "foo: #{{ "bar" => "baz" }.inspect}", response.body
         end
       end
     end
