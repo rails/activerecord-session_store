@@ -47,6 +47,21 @@ class ActionControllerTest < ActionDispatch::IntegrationTest
       render :plain => "foo: #{session[:foo].inspect}"
     end
 
+    def set_nested_session_value
+      session[:foo] = { "bar" => "baz", "qux" => "quux" }
+      head :ok
+    end
+
+    def change_nested_session_value_in_place
+      session[:foo]["bar"] = params[:bar]
+      head :ok
+    end
+
+    def delete_nested_session_key_in_place
+      session[:foo].delete("qux")
+      head :ok
+    end
+
     def get_session_id
       render :plain => "#{request.session['session_id']}"
     end
@@ -93,6 +108,38 @@ class ActionControllerTest < ActionDispatch::IntegrationTest
   end
 
   %w{ session sql_bypass }.each do |class_name|
+    define_method("test_in_place_change_to_nested_session_value_is_persisted_with_#{class_name}_store") do
+      with_store class_name do
+        with_test_route_set do
+          get '/set_nested_session_value'
+          assert_response :success
+
+          get '/change_nested_session_value_in_place', params: { bar: "changed" }
+          assert_response :success
+
+          get '/get_session_value'
+          assert_response :success
+          assert_equal 'foo: {"bar" => "changed", "qux" => "quux"}', response.body
+        end
+      end
+    end
+
+    define_method("test_in_place_deletion_of_nested_session_key_is_persisted_with_#{class_name}_store") do
+      with_store class_name do
+        with_test_route_set do
+          get '/set_nested_session_value'
+          assert_response :success
+
+          get '/delete_nested_session_key_in_place'
+          assert_response :success
+
+          get '/get_session_value'
+          assert_response :success
+          assert_equal 'foo: {"bar" => "baz"}', response.body
+        end
+      end
+    end
+
     define_method("test_setting_and_getting_session_value_with_#{class_name}_store") do
       with_store class_name do
         with_test_route_set do

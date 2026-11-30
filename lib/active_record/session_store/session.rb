@@ -69,7 +69,7 @@ module ActiveRecord
       end
 
       def data=(data)
-        attribute_will_change!(@@data_column_name) if data != self.data
+        write_attribute(@@data_column_name, self.class.serialize(data))
         @data = data
       end
 

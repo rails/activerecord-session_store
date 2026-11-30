@@ -93,7 +93,7 @@ module ActiveRecord
       def data
         unless @data
           if @serialized_data
-            @data, @serialized_data = self.class.deserialize(@serialized_data) || {}, nil
+            @data = self.class.deserialize(@serialized_data) || {}
           else
             @data = {}
           end
@@ -106,7 +106,7 @@ module ActiveRecord
       end
 
       def data=(data)
-        @data_changed = true if data != self.data
+        @data_changed = true if self.class.serialize(data) != @serialized_data
         @data = data
       end
 
@@ -140,6 +140,7 @@ module ActiveRecord
         end
 
         @retrieved_by = @session_id
+        @serialized_data = serialized_data
         @data_changed = false
         result
       end

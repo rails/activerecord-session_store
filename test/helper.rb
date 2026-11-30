@@ -85,7 +85,7 @@ class ActionDispatch::IntegrationTest < ActiveSupport::TestCase
 
     def with_test_route_set
       controller_namespace = self.class.to_s.underscore
-      actions = %w[set_session_value get_session_value call_reset_session renew get_session_id log_in get_user_id in_flight_request_during_logout]
+      actions = %w[set_session_value get_session_value set_nested_session_value change_nested_session_value_in_place delete_nested_session_key_in_place call_reset_session renew get_session_id log_in get_user_id in_flight_request_during_logout]
 
       with_routing do |set|
         set.draw do

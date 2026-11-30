@@ -137,6 +137,16 @@ module ActiveRecord
         assert t.changed?, 'this session has changed!'
       end
 
+      def test_in_place_changes_to_data_are_tracked
+        Session.create_table!
+        session_klass.create!(:data => { 'key' => ['a'] }, :session_id => '10')
+        t = session_klass.find_by_session_id('10')
+        data = t.data
+        data['key'] << 'b'
+        t.data = data
+        assert t.changed?, 'this session has changed!'
+      end
+
       def test_session_can_be_secured
         Session.create_table!
         session_id = 'unsecure'
