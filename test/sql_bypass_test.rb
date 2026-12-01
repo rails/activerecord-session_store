@@ -45,6 +45,21 @@ module ActiveRecord
         assert t.changed?, 'this session has changed!'
       end
 
+      def test_in_place_changes_to_data_are_tracked
+        SqlBypass.create_table! unless Session.table_exists?
+        session_id = 40
+        s = SqlBypass.new :data => { 'key' => ['a'] }, :session_id => session_id
+        s.save
+        t = SqlBypass.find_by_session_id session_id
+        data = t.data
+        data['key'] << 'b'
+        t.data = data
+        assert t.changed?, 'this session has changed!'
+        t.save
+        t = SqlBypass.find_by_session_id session_id
+        assert_equal({ 'key' => ['a', 'b'] }, t.data)
+      end
+
       def test_not_loaded?
         s = SqlBypass.new({})
         assert !s.loaded?, 'it is not loaded'
