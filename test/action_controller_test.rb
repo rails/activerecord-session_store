@@ -31,6 +31,30 @@ class ActionControllerTest < ActionDispatch::IntegrationTest
     self.find_by_session_id_calls = 0
   end
 
+  class LookupRecorder < SimpleDelegator
+    attr_reader :lookups
+
+    def initialize(session_class)
+      super
+      @lookups = []
+    end
+
+    def find_by_session_id(session_id)
+      lookups << session_id
+      super
+    end
+  end
+
+  module CompatibilityCollation
+    def self.compare(a, b)
+      normalize(a) <=> normalize(b)
+    end
+
+    def self.normalize(string)
+      string.dup.force_encoding(Encoding::UTF_8).unicode_normalize(:nfkc)
+    end
+  end
+
   class TestController < ActionController::Base
     protect_from_forgery
     def no_session_access
@@ -575,5 +599,57 @@ class ActionControllerTest < ActionDispatch::IntegrationTest
         end
       end
     end
+
+    define_method :"test_sessions_cannot_be_retrieved_by_an_equivalent_of_their_private_session_id_for_#{class_name}" do
+      with_store(class_name) do
+        with_compatibility_collation do
+          with_test_route_set do
+            get '/set_session_value', params: { foo: 'baz' }
+            assert_response :success
+
+            private_session_id = ActiveRecord::SessionStore::Session.last.read_attribute(:session_id)
+            cookies['_session_id'] = private_session_id.sub('2', "\uFF12")
+
+            get '/get_session_value'
+            assert_response :success
+            assert_equal 'foo: nil', response.body
+          end
+        end
+      end
+    end
+
+    define_method :"test_only_well_formed_session_ids_are_looked_up_as_unsecured_sessions_for_#{class_name}" do
+      recorder = LookupRecorder.new("ActiveRecord::SessionStore::#{class_name.camelize}".constantize)
+      hash = 'a' * 64
+
+      with_session_class(recorder) do
+        with_test_route_set do
+          ["\uFF12::#{hash}", "session-#{hash}", 'a' * 31, 'a' * 33, 'A' * 32, "#{'a' * 32}\n"].each do |session_id|
+            recorder.lookups.clear
+            cookies['_session_id'] = session_id
+
+            get '/get_session_value'
+            assert_response :success
+            assert_includes recorder.lookups, Rack::Session::SessionId.new(session_id).private_id
+            assert_not_includes recorder.lookups, session_id
+          end
+
+          recorder.lookups.clear
+          cookies['_session_id'] = 'a' * 32
+
+          get '/get_session_value'
+          assert_response :success
+          assert_includes recorder.lookups, 'a' * 32
+        end
+      end
+    end
   end
+
+  private
+    def with_compatibility_collation
+      connection = ActiveRecord::Base.connection
+      connection.raw_connection.collation('compatibility', CompatibilityCollation)
+      connection.change_column :sessions, :session_id, :string, collation: 'compatibility'
+      yield
+    end
 end
