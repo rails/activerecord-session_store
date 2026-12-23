@@ -150,6 +150,21 @@ $ rake db:sessions:upgrade
 This rake task is idempotent and can be run multiple times, and session data of
 users will remain intact.
 
+Until a session is upgraded, it is only found if its ID is 32 lowercase
+hexadecimal characters, which is the format Rails generates. An application that
+overrides `generate_sid` with another format loses its version 1.x sessions if
+they are not upgraded first.
+
+The task does not support `ActiveRecord::SessionStore::SqlBypass`. If you use
+that class, upgrade the sessions from a Rails console instead:
+
+```ruby
+ActiveRecord::SessionStore::Session.find_each(&:secure!)
+```
+
+If you changed `SqlBypass.table_name`, set
+`ActiveRecord::SessionStore::Session.table_name` to the same value first.
+
 Please see [#151] for more details.
 
 [#151]: https://github.com/rails/activerecord-session_store/pull/151

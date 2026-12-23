@@ -61,6 +61,7 @@ module ActionDispatch
       ENV_SESSION_OPTIONS_KEY = Rack::RACK_SESSION_OPTIONS
       SESSION_RECORD_KEY = "rack.session.record"
       SESSION_RECORD_CREATED_KEY = "rack.session.record.created"
+      INSECURE_SESSION_ID = /\A[0-9a-f]{32}\z/ # :nodoc:
 
       def initialize(app, options = {})
         @secure_session_only = options.delete(:secure_session_only) { false }
@@ -166,11 +167,17 @@ module ActionDispatch
         if sid && sid.public_id.valid_encoding? && !self.class.private_session_id?(sid.public_id)
           if (secure_session = session_class.find_by_session_id(sid.private_id))
             secure_session
-          elsif !@secure_session_only && (insecure_session = session_class.find_by_session_id(sid.public_id))
+          elsif fallback_to_insecure_session?(sid) && (insecure_session = session_class.find_by_session_id(sid.public_id))
             insecure_session.session_id = sid.private_id # this causes the session to be secured
             insecure_session
           end
         end
+      end
+
+      # The database collation decides which stored ids equal the cookie, and it may ignore or
+      # equate characters that Ruby does not, so only look up ids in the format Rails generates.
+      def fallback_to_insecure_session?(sid)
+        !@secure_session_only && INSECURE_SESSION_ID.match?(sid.public_id)
       end
 
       def find_session(request, id)
