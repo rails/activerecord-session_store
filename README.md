@@ -162,6 +162,9 @@ that class, upgrade the sessions from a Rails console instead:
 ActiveRecord::SessionStore::Session.find_each(&:secure!)
 ```
 
+If you changed `SqlBypass.table_name`, set
+`ActiveRecord::SessionStore::Session.table_name` to the same value first.
+
 Please see [#151] for more details.
 
 [#151]: https://github.com/rails/activerecord-session_store/pull/151
