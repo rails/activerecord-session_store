@@ -89,6 +89,24 @@ module ActiveRecord
         assert_nil SqlBypass.find_by_session_id session_id
       end
 
+      def test_destroy_after_session_id_changes
+        SqlBypass.create_table! unless Session.table_exists?
+        SqlBypass.new(:data => 'hello', :session_id => 20).save
+        SqlBypass.new(:data => 'other', :session_id => 30).save
+        s = SqlBypass.find_by_session_id 20
+        s.session_id = 30
+        s.destroy
+        assert_nil SqlBypass.find_by_session_id 20
+        assert_equal 'other', SqlBypass.find_by_session_id(30).data
+      end
+
+      def test_destroy_without_retrieved_by
+        SqlBypass.create_table! unless Session.table_exists?
+        SqlBypass.new(:data => 'hello', :session_id => 20).save
+        SqlBypass.new(:session_id => 20, :serialized_data => SqlBypass.serialize('hello')).destroy
+        assert_nil SqlBypass.find_by_session_id 20
+      end
+
       def test_data_column
         SqlBypass.drop_table! if exists = Session.table_exists?
         old, SqlBypass.data_column = SqlBypass.data_column, 'foo'
