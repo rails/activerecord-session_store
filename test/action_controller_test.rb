@@ -533,6 +533,30 @@ class ActionControllerTest < ActionDispatch::IntegrationTest
       end
     end
 
+    define_method :"test_reset_session_ends_an_unsecured_session_#{class_name}" do
+      with_store(class_name) do
+        with_test_route_set do
+          get '/set_session_value', params: { foo: 'secret' }
+          assert_response :success
+          public_session_id = cookies['_session_id']
+
+          session = ActiveRecord::SessionStore::Session.last
+          session.data # otherwise we cannot save
+          session.session_id = public_session_id
+          session.save!
+
+          get '/call_reset_session'
+          assert_response :success
+          assert_not_equal public_session_id, cookies['_session_id']
+
+          cookies['_session_id'] = public_session_id
+          get '/get_session_value'
+          assert_response :success
+          assert_equal 'foo: nil', response.body
+        end
+      end
+    end
+
     define_method :"test_unsecured_sessions_are_ignored_when_insecure_fallback_is_disabled_#{class_name}" do
       with_store(class_name) do
         session_options(secure_session_only: true)
